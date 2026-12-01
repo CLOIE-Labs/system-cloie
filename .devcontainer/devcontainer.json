@@ -1,0 +1,10 @@
+{
+  "features": {
+    "ghcr.io/tailscale/codespace/tailscale": {
+      "version": "latest"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/tailscale-setup.sh install-shell-fallback",
+  "postStartCommand": "sudo -n bash .devcontainer/tailscale-setup.sh save-or-restore-state && if ! pgrep -f '^([^[:space:]]*/)?tailscaled([[:space:]]+-.*)?$' >/dev/null; then nohup sudo -n tailscaled --tun=userspace-networking --socks5-server=localhost:1055 </dev/null >/tmp/tailscaled.log 2>&1 & fi",
+  "waitFor": "postStartCommand"
+}
