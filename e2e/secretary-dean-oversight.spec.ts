@@ -1,7 +1,12 @@
 // fallow-ignore-file code-duplication
 import { expect, test } from "@playwright/test";
 import { fixture } from "./support/fixture";
-import { expectNoAxeViolations, expectNoHorizontalOverflow, loginAs } from "./support/helpers";
+import {
+  expectNoAxeViolations,
+  expectNoHorizontalOverflow,
+  loginAs,
+  waitForStableState,
+} from "./support/helpers";
 
 /**
  * Secretary setup chain → Dean read-only oversight (issue #549).
@@ -69,6 +74,7 @@ test("secretary creates Faculty and Dean oversees the active period", async ({ p
 
   // Fresh browser read: reload and verify the created account appears.
   await page.reload();
+  await waitForStableState(page);
   await expect(page.getByText("User Management").first()).toBeVisible();
   // Search by email to isolate the row (filter is URL state).
   const searchInput = page.getByPlaceholder("Search by name or email...");
@@ -107,6 +113,7 @@ test("secretary creates Faculty and Dean oversees the active period", async ({ p
 
   // The list still shows exactly one row for that email after reload.
   await page.goto("/secretary/users");
+  await waitForStableState(page);
   await expect(page.getByPlaceholder("Search by name or email...")).toBeVisible();
   await page.getByPlaceholder("Search by name or email...").fill(facultyEmail);
   await expect(page.getByText(facultyEmail).first()).toBeVisible({ timeout: 10_000 });

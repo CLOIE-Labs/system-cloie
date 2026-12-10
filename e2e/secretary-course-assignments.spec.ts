@@ -12,7 +12,7 @@ test("secretary assigns both course scopes and receiving portals show the assign
   await page.goto("/secretary/course-assignments");
   for (const courseCode of contract.courseCodes) {
     await page.getByRole("button", { name: "Assign Faculty", exact: true }).click();
-    const course = page.getByRole("combobox", { name: "Search by code or title…" });
+    const course = page.getByRole("combobox", { name: "Course", exact: true });
     await course.fill(courseCode);
     await page.getByRole("option", { name: new RegExp(`^${courseCode} —`) }).click();
     await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -21,12 +21,16 @@ test("secretary assigns both course scopes and receiving portals show the assign
       await program.fill(contract.programCode);
       await page.getByRole("option", { name: new RegExp(`^${contract.programCode} `) }).click();
     }
-    await page.getByRole("combobox", { name: /Year Level/ }).click();
+    const yearLevel = page.getByRole("combobox", { name: /Year Level/ });
+    await yearLevel.click();
     await page.getByRole("option", { name: contract.yearLevelLabel, exact: true }).click();
-    await page.getByRole("combobox", { name: "Section", exact: true }).click();
+    await expect(yearLevel).toHaveAttribute("aria-expanded", "false");
+    const section = page.getByRole("combobox", { name: "Section", exact: true });
+    await section.click();
     await page.getByRole("option", { name: contract.sectionLabel, exact: true }).click();
+    await expect(section.getByText(contract.sectionLabel, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByRole("combobox", { name: "Search faculty…" }).fill(contract.faculty.email);
+    await page.getByRole("combobox", { name: "Select Faculty" }).fill(contract.faculty.email);
     await page.getByRole("option", { name: new RegExp(contract.faculty.name) }).click();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByRole("button", { name: "Confirm Assignment", exact: true }).click();

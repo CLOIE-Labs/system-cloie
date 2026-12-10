@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { fixture } from "./support/fixture";
-import { loginAs, respondentRow, waitForStableState } from "./support/helpers";
+import { loginAs, respondentRow, searchForMissingEvaluation } from "./support/helpers";
 import { gotoStable, screenshotStable, useReducedMotion } from "./support/visual";
 
 /**
@@ -123,11 +123,8 @@ test.describe("@visual curated baseline (desktop)", () => {
     await loginAs(page, fx.demoPh.email);
     await gotoStable(page, "/program-head");
     await page.getByRole("link", { name: "Responses", exact: true }).click();
-    await waitForStableState(page);
     await expect(page.getByRole("heading", { name: "Responses" })).toBeVisible();
-    await page.getByPlaceholder(/Evaluation, course, or faculty/).fill("zzzz-no-match");
-    await page.getByRole("button", { name: "Apply filters" }).click();
-    await expect(page.getByText("No matching evaluations", { exact: true })).toBeVisible();
+    await searchForMissingEvaluation(page);
     await screenshotStable(page, "empty-filtered-responses.png");
   });
 

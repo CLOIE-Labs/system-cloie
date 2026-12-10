@@ -50,9 +50,14 @@ test("top-down journey: dashboard to exact answers", async ({ page }) => {
   // The exact-values table carries the Review Evidence links.
   const courseBreakdown = page.getByRole("region", { name: "Course breakdown" });
   await courseBreakdown.getByText("View exact values").click();
-  await courseBreakdown.getByRole("link", { name: fx.courseEvaluation.title, exact: true }).click();
+  const evaluationHref = `/program-head/programs/${fx.bsit.id}/responses/course/${fx.courseEvaluation.id}`;
+  await courseBreakdown
+    .getByRole("link", { name: fx.courseEvaluation.title, exact: true })
+    .and(page.locator(`a[href="${evaluationHref}"]`))
+    .click();
 
   // Evaluation detail → named respondent.
+  await expect(page).toHaveURL(new RegExp(`${evaluationHref}$`));
   await expect(page.getByRole("heading", { name: fx.courseEvaluation.title })).toBeVisible();
   await respondentRow(page, fx.courseResponse.respondentName)
     .getByRole("link", { name: "View Response" })

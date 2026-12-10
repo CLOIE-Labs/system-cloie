@@ -41,30 +41,27 @@ test("mobile drawer navigation and filter persistence", async ({ page }) => {
   await drawer.getByRole("link", { name: "Responses", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Responses" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/program-head/programs/${fx.bsit.id}/responses`));
-  await expect(page.getByRole("heading", { name: "Find evaluations" })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(page.getByRole("searchbox", { name: "Search evaluations" })).toBeVisible();
   await expectNoAxeViolations(page);
 
-  // Apply a filter; it must land in the URL and survive a reload.
-  await page.getByRole("button", { name: /^Filters/ }).click();
-  const responseFilters = page.getByRole("dialog", { name: "Filter evaluations" });
-  await responseFilters.getByRole("combobox", { name: "Response progress" }).click();
-  await page.getByRole("option", { name: "No responses" }).click();
-  await responseFilters.getByRole("button", { name: "Apply filters" }).click();
+  // Choosing a facet updates the URL immediately and survives a reload.
+  const filterTrigger = page.getByRole("button", { name: /^Filters(?:,|$)/ });
+  const responseFilters = page.getByRole("dialog", { name: "Filter this list" });
+  const noneSubmitted = responseFilters
+    .getByRole("radiogroup", { name: "Submitted" })
+    .getByRole("radio", { name: "None submitted" });
+  await filterTrigger.click();
+  await noneSubmitted.click();
   await expect(page).toHaveURL(/completion=zero/);
-  await page.waitForLoadState("networkidle");
+  await responseFilters.getByRole("button", { name: "Show results" }).click();
+  await expect(responseFilters).toBeHidden();
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Responses" })).toBeVisible();
-  await page.getByRole("button", { name: /^Filters/ }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Filter evaluations" }).getByRole("combobox", {
-      name: "Response progress",
-    })
-  ).toContainText("No responses");
+  await filterTrigger.click();
+  await expect(noneSubmitted).toBeChecked();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Filter evaluations" })).toBeHidden();
+  await expect(responseFilters).toBeHidden();
 
   // Drawer navigation to Analytics; tab choice persists in the URL.
   await page.getByRole("button", { name: "Open navigation menu" }).click();

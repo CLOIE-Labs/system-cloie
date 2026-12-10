@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fixture } from "./support/fixture";
-import { loginAs } from "./support/helpers";
+import { loginAs, searchForMissingEvaluation } from "./support/helpers";
 
 /**
  * §50: empty/no-data states verified on the fixture — differentiated copy
@@ -19,9 +19,7 @@ test("empty states differentiate the reason", async ({ page }) => {
   // differentiated filtered-empty message.
   await page.getByRole("link", { name: "View Responses" }).first().click();
   await expect(page.getByRole("heading", { name: "Responses" })).toBeVisible();
-  await page.getByPlaceholder(/Evaluation, course, or faculty/).fill("zzzz-no-match");
-  await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(page.getByText("No matching evaluations", { exact: true })).toBeVisible();
+  await searchForMissingEvaluation(page);
 
   // General Education zero-response evidence belongs to the Coordinator.
   await loginAs(page, fx.demoGenEd.email);
