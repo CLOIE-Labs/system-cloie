@@ -6,7 +6,7 @@
 name: Quality Checks
 on:
   push:
-    branches: [main]
+    branches: [main, ci/verify-push-20261210-173452]
   pull_request:
     branches: [main]
 concurrency:
