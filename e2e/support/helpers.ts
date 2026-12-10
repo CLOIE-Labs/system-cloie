@@ -21,6 +21,13 @@ export async function loginAs(page: Page, email: string): Promise<void> {
   expect(response.ok(), `${endpoint} failed for ${email}`).toBeTruthy();
 }
 
+export async function searchForMissingEvaluation(page: Page): Promise<void> {
+  await waitForStableState(page);
+  await page.getByRole("searchbox", { name: "Search evaluations" }).fill("zzzz-no-match");
+  await expect(page).toHaveURL(/[?&]q=zzzz-no-match(?:&|$)/);
+  await expect(page.getByText("No matching evaluations", { exact: true })).toBeVisible();
+}
+
 /**
  * Wait until the App Router transition settles: network idle and no aria-*
  * attributes on <html> (Next.js sets aria-busy during transitions, which axe
@@ -46,11 +53,29 @@ export async function waitForStableState(page: Page): Promise<void> {
  */
 export async function waitForAnimationsToSettle(locator: Locator): Promise<void> {
   await locator.evaluate(async (element) => {
-    await Promise.all(
-      element
-        .getAnimations({ subtree: true })
-        .map((animation) => animation.finished.catch(() => undefined))
+    const animations = element.getAnimations({ subtree: true }).filter((animation) => {
+      if (animation.playState === "paused") return false;
+      const endTime = animation.effect?.getComputedTiming().endTime;
+      return typeof endTime === "number" && Number.isFinite(endTime);
+    });
+    if (animations.length === 0) return;
+
+    const maxDurationMs = Math.max(
+      ...animations.map((animation) => Number(animation.effect?.getComputedTiming().endTime ?? 0))
     );
+    // Headless Firefox can leave off-viewport CSS transitions pending
+    // indefinitely (e.g. table rows after a theme switch), so bound the wait
+    // to the longest reported animation duration plus headroom.
+    const capMs = Math.min(maxDurationMs + 250, 2_000);
+    await new Promise<void>((resolve) => {
+      const timer = window.setTimeout(resolve, capMs);
+      void Promise.all(
+        animations.map((animation) => animation.finished.catch(() => undefined))
+      ).finally(() => {
+        window.clearTimeout(timer);
+        resolve();
+      });
+    });
   });
 }
 
@@ -59,7 +84,13 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
   // Scan only the stable page state, never a loading shell or a transition
   // (§19 testing decision).
   await waitForStableState(page);
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  await waitForAnimationsToSettle(page.locator("body"));
+  // Base UI intentionally gives Safari/WebKit focus-trap sentinels role="button"
+  // without a label so VoiceOver virtual cursor triggers focus (mui/base-ui#5237).
+  const results = await new AxeBuilder({ page })
+    .exclude("[data-base-ui-focus-guard]")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
   const blocking = results.violations.filter(
     (violation) => violation.impact === "serious" || violation.impact === "critical"
   );

@@ -245,9 +245,24 @@ export const E2E_CONTRACT = {
     courseCode: "GESTECH",
     ciloCount: 3,
     mappings: [
-      { ciloOrder: 1, commonOutcomeCode: "COMMON-2", manifestation: "LEARNING" },
-      { ciloOrder: 2, commonOutcomeCode: "COMMON-3", manifestation: "PRACTICE" },
-      { ciloOrder: 3, commonOutcomeCode: "COMMON-3", manifestation: "OPPORTUNITY" },
+      {
+        ciloDescription:
+          "Analyze the interactions between science, technology, and society across historical and contemporary contexts.",
+        commonOutcomeCode: "COMMON-2",
+        manifestation: "LEARNING",
+      },
+      {
+        ciloDescription:
+          "Evaluate the ethical and social implications of technological developments.",
+        commonOutcomeCode: "COMMON-3",
+        manifestation: "PRACTICE",
+      },
+      {
+        ciloDescription:
+          "Propose responsible applications of science and technology for community well-being.",
+        commonOutcomeCode: "COMMON-3",
+        manifestation: "OPPORTUNITY",
+      },
     ],
     /** Faculty who hold active GESTECH assignments in different programs this term. */
     readers: [
