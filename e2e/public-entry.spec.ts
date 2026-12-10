@@ -237,7 +237,9 @@ test.describe("public entry (signed-out)", () => {
   }) => {
     await gotoStable(page, "/status/unprovisioned-student");
     await expect(page.getByText("Student Account Not Set Up Yet")).toBeVisible();
-    await expect(page.getByText(/Do not use Faculty registration/i)).toBeVisible();
+    await expect(
+      page.getByText(/Student accounts are created by the Secretary's office/i)
+    ).toBeVisible();
 
     await gotoStable(page, "/status/faculty-pending");
     await expect(page.getByText("Faculty Request Pending Review")).toBeVisible();

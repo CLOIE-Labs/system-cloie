@@ -514,7 +514,7 @@ Canonical: standard, KPI, chart, portal choice, formal institutional.
 ### 9.2 Unsaved-changes guard
 
 - Surfaces with unsaved work use `useUnsavedChangesGuard` (`src/hooks/use-unsaved-changes-guard.ts`) and render their own confirmation. Do not call `window.confirm`.
-- The guard cancels same-origin link clicks and cancels same-document history traversals through the Navigation API's cancelable `navigate` event. `popstate` cannot hold a route: the App Router binds its own `popstate` handler ahead of any effect, so on a Back traversal the route re-renders and React detaches a `popstate`-based guard before it can prompt — the edit is then discarded with no confirmation at all.
+- The guard cancels same-origin link clicks and cancels same-document history traversals through the Navigation API's cancelable `navigate` event. `popstate` alone cannot hold a route: the App Router binds its own `popstate` handler ahead of any effect, so on a Back traversal the route re-renders and React detaches a `popstate`-based guard before it can prompt — the edit is then discarded with no confirmation at all. Browsers without the Navigation API — and WebKit, where cancelling a `navigate` traversal desynchronizes the engine's history cursor on repeated Back — fall back to a held same-URL history entry ahead of `popstate`.
 - Traversals that leave the document (a cross-document previous entry, refresh, or browser close) keep the platform's native `beforeunload` warning; a page cannot restyle that prompt.
 - A confirmed departure calls the guard's `allowDeparture` before navigating, so the departure the user approved is never re-questioned.
 

@@ -1,7 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+const UPSTREAM_PORT = PORT + 1;
+const isCiTestProduction = process.env.CLOIE_CI_TEST_ENABLED === "true";
+const BASE_URL = `${isCiTestProduction ? "https" : "http"}://127.0.0.1:${PORT}`;
 
 /**
  * Browser-level critical workflows and the curated visual baseline (#551).
@@ -10,8 +12,8 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
  * cookie path (resolve-auth-session.ts → readDevAuthCookie) is available.
  * In CI the critical journeys run against the production runtime (`next build`
  * + `next start`) with the isolated signed CI test session
- * (cloie_ci_test_auth) restricted to the disposable seeded database — no OAuth
- * UI automation. The database is the disposable Postgres seeded by the same
+ * (cloie_ci_test_auth) over loopback HTTPS, restricted to the disposable seeded
+ * database. The database is the disposable Postgres seeded by the same
  * fixture the database-integration job uses; the global setup uses the
  * reviewed deterministic contract in `e2e/support/contract.ts` (SystemRole
  * `U.*` and deployment `D.*` identifiers reused from the Prisma seed) and
@@ -30,13 +32,13 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
  *   flaky evidence, not a clean pass. Sharding stays out until a measured
  *   suite runtime justifies it (workers: 1, serial mutating journeys).
  */
-const isCiTestProduction = process.env.CLOIE_CI_TEST_ENABLED === "true";
-
 const selectedBrowsers = (process.env.CLOIE_E2E_BROWSERS ?? "chromium")
   .split(",")
   .map((browser) => browser.trim())
   .filter(Boolean);
 const includeVisual = process.env.CLOIE_E2E_VISUAL !== "false";
+// A fresh Next process is required after resetting the disposable fixture.
+const reuseExistingServer = process.env.PLAYWRIGHT_REUSE_SERVER === "true" && !process.env.CI;
 
 function projectFor(browser: string) {
   switch (browser) {
@@ -104,23 +106,35 @@ export default defineConfig({
   outputDir: "test-results",
   use: {
     baseURL: BASE_URL,
+    ignoreHTTPSErrors: isCiTestProduction,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
     navigationTimeout: 60_000,
   },
   projects: selectedBrowsers.flatMap(projectFor),
-  webServer: {
-    command: isCiTestProduction ? `pnpm build && pnpm start -p ${PORT}` : `pnpm dev -p ${PORT}`,
-    url: BASE_URL,
-    // A fresh Next process is required after resetting the disposable fixture;
-    // opt into reuse only for an intentionally long-lived local server.
-    reuseExistingServer: process.env.PLAYWRIGHT_REUSE_SERVER === "true" && !process.env.CI,
-    timeout: 240_000,
-    env: {
-      ...process.env,
-      NODE_ENV: isCiTestProduction ? "production" : "development",
-      CLOIE_APPEARANCE_ENABLED: "true",
-    },
-  },
+  webServer: isCiTestProduction
+    ? [
+        {
+          command: `pnpm build && pnpm start --hostname 127.0.0.1 -p ${UPSTREAM_PORT}`,
+          url: `http://127.0.0.1:${UPSTREAM_PORT}`,
+          reuseExistingServer,
+          timeout: 240_000,
+          env: { NODE_ENV: "production", CLOIE_APPEARANCE_ENABLED: "true" },
+        },
+        {
+          command: `node e2e/support/https-proxy.mjs ${PORT} ${UPSTREAM_PORT}`,
+          url: BASE_URL,
+          reuseExistingServer,
+          timeout: 240_000,
+          ignoreHTTPSErrors: true,
+        },
+      ]
+    : {
+        command: `pnpm dev -p ${PORT}`,
+        url: BASE_URL,
+        reuseExistingServer,
+        timeout: 240_000,
+        env: { NODE_ENV: "development", CLOIE_APPEARANCE_ENABLED: "true" },
+      },
 });

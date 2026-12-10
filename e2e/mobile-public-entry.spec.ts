@@ -21,7 +21,7 @@ for (const entrance of E2E_CONTRACT.publicEntrances) {
     await gotoStable(page, entrance.landing);
 
     const banner = page.getByRole("banner");
-    const brand = banner.locator("p").filter({ hasText: "System CLOIE" }).first();
+    const brand = banner.getByText("System CLOIE", { exact: true });
     await expect(brand).toBeVisible();
     // Fonts load with `display: "swap"`, so measure only after the real face
     // has replaced the fallback — the wrap this test guards depends on it.

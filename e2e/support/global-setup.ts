@@ -491,9 +491,8 @@ async function verifyGeCommonAlignmentFixture(): Promise<{
       ge_alignment_mode: true,
       cilos: {
         where: { is_active: true },
-        orderBy: [{ created_at: "asc" }, { id: "asc" }],
         select: {
-          id: true,
+          description: true,
           cilo_common_po_mappings: {
             select: {
               manifestation: true,
@@ -518,16 +517,18 @@ async function verifyGeCommonAlignmentFixture(): Promise<{
     `GE course ${contract.courseCode} must keep exactly ${contract.ciloCount} active CILOs`
   );
   for (const expected of contract.mappings) {
-    const cilo = course!.cilos[expected.ciloOrder - 1];
-    const mapping = cilo?.cilo_common_po_mappings.find(
-      (entry) =>
-        entry.common_outcome.code === expected.commonOutcomeCode &&
-        entry.common_outcome.is_active &&
-        entry.manifestation === expected.manifestation
-    );
+    const cilos = course!.cilos.filter((cilo) => cilo.description === expected.ciloDescription);
     assertContract(
-      mapping,
-      `GE ${contract.courseCode} CILO ${expected.ciloOrder} must map to ${expected.commonOutcomeCode} with ${expected.manifestation}`
+      cilos.length === 1,
+      `GE ${contract.courseCode} must have exactly one active CILO "${expected.ciloDescription}"`
+    );
+    const [mapping] = cilos[0]!.cilo_common_po_mappings;
+    assertContract(
+      cilos[0]!.cilo_common_po_mappings.length === 1 &&
+        mapping?.common_outcome.code === expected.commonOutcomeCode &&
+        mapping.common_outcome.is_active &&
+        mapping.manifestation === expected.manifestation,
+      `GE ${contract.courseCode} CILO "${expected.ciloDescription}" must map only to ${expected.commonOutcomeCode} with ${expected.manifestation}`
     );
   }
   for (const reader of contract.readers) {
