@@ -1,0 +1,14 @@
+name: CI Trigger Probe
+on:
+  push:
+    branches: [ci/verify-actions-20261210-173315]
+  pull_request:
+    branches: [main]
+permissions: {}
+jobs:
+  verify:
+    if: github.event_name == 'push' || github.head_ref == 'ci/verify-actions-20261210-173315'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "GitHub Actions received the event."
