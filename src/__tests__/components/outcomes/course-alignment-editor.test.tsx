@@ -537,6 +537,68 @@ describe("CourseAlignmentEditor", () => {
     }
   });
 
+  it.each([
+    [
+      "Safari / WebKit",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15",
+    ],
+    [
+      "iOS standalone PWA (WKWebView)",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+    ],
+  ])(
+    "uses the same-URL history fallback on %s even when window.navigation is present",
+    (_label, userAgent) => {
+      const originalNavigation = Object.getOwnPropertyDescriptor(window, "navigation");
+      const originalUserAgent = Object.getOwnPropertyDescriptor(navigator, "userAgent");
+      const originalState = window.history.state;
+      const originalUrl = window.location.href;
+      const addEventListener = vi.fn();
+      Object.defineProperty(window, "navigation", {
+        configurable: true,
+        get: () => ({ addEventListener, removeEventListener: vi.fn() }),
+      });
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        get: () => userAgent,
+      });
+
+      const pushState = vi.spyOn(window.history, "pushState");
+      const historyGo = vi.spyOn(window.history, "go").mockImplementation(() => undefined);
+      const { unmount } = render(
+        <CourseAlignmentEditor
+          alignment={alignment}
+          prepareAction={vi.fn()}
+          commitAction={vi.fn()}
+        />
+      );
+
+      try {
+        stageTarget();
+        expect(addEventListener).not.toHaveBeenCalled();
+        expect(pushState).toHaveBeenCalledTimes(1);
+
+        act(() => {
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+        expect(
+          screen.getByRole("heading", { name: "Discard staged alignment changes?" })
+        ).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Discard and leave" }));
+        expect(historyGo).toHaveBeenCalledWith(-2);
+      } finally {
+        unmount();
+        historyGo.mockRestore();
+        pushState.mockRestore();
+        window.history.replaceState(originalState, "", originalUrl);
+        if (originalNavigation) Object.defineProperty(window, "navigation", originalNavigation);
+        else Reflect.deleteProperty(window, "navigation");
+        if (originalUserAgent) Object.defineProperty(navigator, "userAgent", originalUserAgent);
+        else Reflect.deleteProperty(navigator, "userAgent");
+      }
+    }
+  );
+
   it("preserves a stale draft and offers reload after a failed review", async () => {
     const prepareAction = vi.fn().mockResolvedValueOnce({
       success: false,

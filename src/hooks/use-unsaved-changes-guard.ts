@@ -20,7 +20,21 @@ type NavigationTarget = EventTarget & {
   removeEventListener(type: "navigate", listener: (event: NavigateEvent) => void): void;
 };
 
+/**
+ * WebKit's Navigation API implementation currently desynchronizes its internal
+ * history cursor when a same-document traversal `navigate` event is cancelled
+ * via `preventDefault()`, causing a subsequent Back traversal to skip
+ * `navigate` and fire `beforeunload`. Route WebKit through the existing
+ * same-URL history-entry fallback so repeated Back stays in-app.
+ */
+function isWebKitEngine(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  return /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Android|Edg|OPR|jsdom/i.test(ua);
+}
+
 function getNavigationTarget(): NavigationTarget | null {
+  if (isWebKitEngine()) return null;
   const navigation: unknown = Reflect.get(window, "navigation");
   if (typeof navigation !== "object" || navigation === null) return null;
   return navigation as NavigationTarget;
